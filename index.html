@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sky Adventure</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: Arial; }
+        #gameContainer { position: relative; width: 100%; height: 100%; max-width: 480px; margin: 0 auto; overflow: hidden; background: linear-gradient(#2997ff, #66b3ff); }
+        #navBar { position: absolute; top: 20px; left: 0; width: 100%; display: flex; align-items: center; padding: 0 25px; z-index: 10; }
+        #backArrow { font-size: 32px; color: white; margin-right: 40px; }
+        #scoreBoard { font-size: 36px; color: white; font-family: monospace; letter-spacing: 5px; }
+        
+        /* --- VANNI NEON WATERMARK STYLE (INILIPAT SA KALIWA AT CS GREEN) --- */
+        #watermark {
+            position: absolute;
+            left: 15px; /* Mula right, ginawang left para hindi matakpan ng kamay */
+            bottom: 15px;
+            font-size: 22px;
+            font-weight: 900;
+            font-family: 'Arial Black', sans-serif;
+            letter-spacing: 2px;
+            color: #00ff00; /* Eksaktong Counter-Strike Green Crosshair Color */
+            z-index: 30; 
+            pointer-events: none; 
+            animation: neonBreathing 2.5s ease-in-out infinite alternate;
+        }
+
+        /* LED CS Green Neon Breathing Animation */
+        @keyframes neonBreathing {
+            0% {
+                opacity: 0.5;
+                text-shadow: 
+                    0 0 2px #00ff00,
+                    0 0 6px #00ff00;
+            }
+            100% {
+                opacity: 1;
+                text-shadow: 
+                    0 0 4px #00ff00,
+                    0 0 12px #00ff00,
+                    0 0 25px #00cc00;
+            }
+        }
+        
+        /* Flappy Bird Character Style */
+        #player { position: absolute; width: 55px; height: 55px; left: 80px; top: 40%; z-index: 5; transition: transform 0.1s ease; }
+        .bird-body { position: absolute; width: 42px; height: 34px; background: #ffeb3b; border-radius: 50% 50% 45% 45%; bottom: 5px; left: 5px; border: 2px solid #333; }
+        .bird-wing { position: absolute; width: 18px; height: 14px; background: #fbc02d; border: 2px solid #333; border-radius: 50%; top: 8px; left: 6px; transform-origin: top center; }
+        .bird-beak { position: absolute; width: 14px; height: 12px; background: #ff5722; border: 2px solid #333; border-radius: 0 50% 50% 0; right: -10px; top: 10px; }
+        .bird-eye { position: absolute; width: 9px; height: 9px; background: #fff; border: 1.5px solid #333; border-radius: 50%; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; }
+        .bird-pupil { width: 4px; height: 4px; background: #000; border-radius: 50%; }
+        .umbrella { position: absolute; top: -24px; left: 12px; width: 34px; height: 17px; background: #ff1744; border: 2px solid #333; border-radius: 34px 34px 0 0; }
+        .umbrella-stick { position: absolute; top: 16px; left: 16px; width: 2px; height: 14px; background: #333; }
+        
+        .flapping { animation: flap 0.15s infinite alternate; }
+        @keyframes flap { 0% { transform: rotate(0deg); } 100% { transform: rotate(-35deg); } }
+
+        .obstacle { position: absolute; z-index: 4; display: flex; justify-content: center; align-items: center; }
+        .word-bubble { background: #ff477e; color: white; padding: 8px 20px; border-radius: 20px; font-size: 26px; font-weight: bold; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.2); border: 3px solid white; text-shadow: 1px 1px 2px rgba(0,0,0,0.3); }
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; color: white; text-align: center; }
+        .hidden { display: none !important; }
+        .love-msg { font-size: 32px; text-shadow: 0 0 10px #ff3366; margin-bottom: 25px; font-weight: bold; }
+        .btn { background: #ff3366; color: white; border: none; padding: 14px 35px; font-size: 20px; border-radius: 30px; font-weight: bold; cursor: pointer; z-index: 25; }
+    </style>
+</head>
+<body>
+<div id="gameContainer">
+    <div id="navBar"><div id="backArrow">⟵</div><div id="scoreBoard">000000</div></div>
+    
+    <!-- Ang watermark ay nasa kaliwa na -->
+    <div id="watermark">VANNI</div>
+
+    <div id="player">
+        <div class="umbrella"></div><div class="umbrella-stick"></div>
+        <div class="bird-body">
+            <div class="bird-eye"><div class="bird-pupil"></div></div>
+            <div id="wing" class="bird-wing"></div>
+            <div class="bird-beak"></div>
+        </div>
+    </div>
+    <div id="startScreen" class="screen">
+        <div class="love-msg">Hi ❤️<br>Sky Adventure Game</div>
+        <button class="btn" id="startBtn">TAP TO FLY</button>
+    </div>
+    <div id="gameOverScreen" class="screen hidden">
+        <div class="love-msg">Magandang Araw Po 🙂</div>
+        <div style="font-size: 20px; margin-bottom: 20px;" id="finalScore">Score: 000000</div>
+        <button class="btn" id="restartBtn">Play Again</button>
+    </div>
+</div>
+<script>
+    const container = document.getElementById('gameContainer');
+    const player = document.getElementById('player');
+    const wing = document.getElementById('wing');
+    const scoreBoard = document.getElementById('scoreBoard');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const finalScore = document.getElementById('finalScore');
+    
+    const jumpSound = new Audio('jump.mp3');
+    const deathSound = new Audio('death.mp3');
+
+    let gameActive = false, score = 0, playerY = 200, velocity = 0;
+    const gravity = 0.3, jumpForce = -6.5;
+    
+    let obstacles = [], words = ["Magandang", "Araw", "Po", "Sa", "Inyo", "🙂"], wordIndex = 0;
+    let lastSpawnTime = 0, spawnInterval = 1800, animationFrameId;
+
+    document.getElementById('startBtn').addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+    document.getElementById('restartBtn').addEventListener('click', (e) => { e.stopPropagation(); restartGame(); });
+
+    container.addEventListener('click', () => { 
+        if (gameActive) {
+            velocity = jumpForce;
+            jumpSound.currentTime = 0; 
+            jumpSound.play().catch(e => console.log("Sound error:", e));
+        } 
+    });
+
+    deathSound.addEventListener('ended', () => {
+        finalScore.textContent = "Score: " + String(score).padStart(6, '0'); 
+        gameOverScreen.classList.remove('hidden'); 
+    });
+
+    function spawnObstacle() {
+        const obsElement = document.createElement('div');
+        obsElement.className = 'obstacle';
+        obsElement.innerHTML = `<div class="word-bubble">${words[wordIndex]}</div>`;
+        
+        let wordText = words[wordIndex];
+        wordIndex = (wordIndex + 1) % words.length;
+        
+        let spawnY = Math.random() * (container.clientHeight - 200) + 80;
+        obsElement.style.left = container.clientWidth + 'px';
+        obsElement.style.top = spawnY + 'px';
+        container.appendChild(obsElement);
+        
+        let approxWidth = wordText.length * 16 + 40;
+        obstacles.push({ element: obsElement, x: container.clientWidth, y: spawnY, width: approxWidth, height: 40, speed: 3.2 });
+    }
+
+    function updateGame(timestamp) {
+        if (!gameActive) return;
+        velocity += gravity; playerY += velocity; 
+        
+        let rotation = Math.min(Math.max(velocity * 8, -30), 45);
+        player.style.transform = `rotate(${rotation}deg)`;
+        player.style.top = playerY + 'px';
+        
+        if (playerY < 0 || playerY > container.clientHeight - 50) { endGame(); return; }
+        if (!lastSpawnTime) lastSpawnTime = timestamp;
+        if (timestamp - lastSpawnTime > spawnInterval) { spawnObstacle(); lastSpawnTime = timestamp; }
+        const pRect = { left: 80, right: 135, top: playerY, bottom: playerY + 55 };
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let obs = obstacles[i]; obs.x -= obs.speed; obs.element.style.left = obs.x + 'px';
+            if (pRect.right > obs.x && pRect.left < obs.x + obs.width && pRect.bottom > obs.y && pRect.top < obs.y + obs.height) { endGame(); return; }
+            if (obs.x + obs.width < pRect.left && !obs.passed) { obs.passed = true; score++; scoreBoard.textContent = String(score).padStart(6, '0'); }
+            if (obs.x < -200) { obs.element.remove(); obstacles.splice(i, 1); }
+        }
+        animationFrameId = requestAnimationFrame(updateGame);
+    }
+
+    function startGame() { 
+        startScreen.classList.add('hidden'); 
+        gameOverScreen.classList.add('hidden'); 
+        wing.classList.add('flapping'); 
+        playerY = container.clientHeight * 0.4; 
+        velocity = 0; 
+        score = 0; 
+        wordIndex = 0; 
+        scoreBoard.textContent = "000000"; 
+        gameActive = true; 
+        lastSpawnTime = 0; 
+        player.style.transform = `rotate(0deg)`; 
+        animationFrameId = requestAnimationFrame(updateGame); 
+    }
+    
+    function endGame() { 
+        gameActive = false; 
+        cancelAnimationFrame(animationFrameId); 
+        wing.classList.remove('flapping'); 
+        
+        deathSound.currentTime = 0;
+        deathSound.play().catch(e => {
+            console.log("Sound error:", e);
+            finalScore.textContent = "Score: " + String(score).padStart(6, '0'); 
+            gameOverScreen.classList.remove('hidden');
+        });
+    }
+    
+    function restartGame() { 
+        obstacles.forEach(o => o.element.remove()); 
+        obstacles = []; 
+        startGame(); 
+    }
+</script>
+</body>
